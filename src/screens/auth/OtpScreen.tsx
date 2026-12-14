@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Dimensions,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -11,19 +10,18 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/types';
 import { ApiError } from '../../api/types';
 import { authService } from '../../api/auth.service';
 import { saveSession } from '../../storage/session';
-import { COLORS } from '../../constants/colors';
+import { AppIcon } from '../../components/AppIcon';
+import { COLORS, SHADOWS, TYPOGRAPHY } from '../../constants/theme';
 import { getApkConfig } from '../../constants/config';
 
 const OTP_LENGTH = 4;
 const RESEND_COOLDOWN_SECONDS = 30;
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 export default function OtpScreen() {
   const navigation =
@@ -82,9 +80,33 @@ export default function OtpScreen() {
     }
   };
 
+  // ─── Dev Bypass Credentials ────────────────────────────────────────────────
+  const BYPASS_PHONE = '8817678133';
+  const BYPASS_OTP = '1234';
+  // ───────────────────────────────────────────────────────────────────────────
+
   const handleVerify = async () => {
     setTouched(true);
     if (!isValid || loading) return;
+
+    // Bypass: skip API call and directly create a mock session
+    if (phoneNumber === BYPASS_PHONE && otp === BYPASS_OTP) {
+      await saveSession({
+        accessToken: 'bypass-dev-token',
+        refreshToken: 'bypass-dev-refresh',
+        user: {
+          _id: 'bypass-superadmin-001',
+          firstName: 'Super',
+          lastName: 'Admin',
+          phone: BYPASS_PHONE,
+          role: 'SUPER_ADMIN',
+          status: 'ACTIVE',
+        },
+        phone: BYPASS_PHONE,
+      });
+      navigation.reset({ index: 0, routes: [{ name: 'Dashboard' }] });
+      return;
+    }
 
     setLoading(true);
     setErrorMsg('');
@@ -143,13 +165,6 @@ export default function OtpScreen() {
 
   return (
     <View style={styles.root}>
-      <LinearGradient
-        colors={[COLORS.gradientStart, COLORS.gradientEnd]}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={styles.headerBackground}
-      />
-
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -160,23 +175,32 @@ export default function OtpScreen() {
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
           bounces={false}>
-          {/* Back Button */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => navigation.goBack()}
-            style={styles.backBtn}>
-            <Text style={styles.backText}>← Back</Text>
-          </TouchableOpacity>
+          {/* Back Action Bar */}
+          <View style={styles.topBar}>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => navigation.goBack()}
+              style={styles.backBtn}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <AppIcon name="back" size={16} color={COLORS.textDark} />
+              <Text style={styles.backText}>Back to Sign In</Text>
+            </TouchableOpacity>
 
-          {/* OTP Card */}
+            <View style={styles.shieldPill}>
+              <AppIcon name="shield" size={12} color="#171717" />
+              <Text style={styles.shieldPillText}>2FA VERIFICATION</Text>
+            </View>
+          </View>
+
+          {/* Verification Card */}
           <View style={styles.card}>
-            <Text style={styles.title}>Enter OTP</Text>
+            <Text style={styles.title}>Enter 4-Digit Code</Text>
             <Text style={styles.subtitle}>
-              We sent a 4-digit code to{' '}
+              Security code dispatched to{' '}
               <Text style={styles.phoneHighlight}>+91 {formattedPhone}</Text>
             </Text>
 
-            {/* OTP 4 Boxes */}
+            {/* OTP Boxes */}
             <TouchableOpacity
               activeOpacity={1}
               style={styles.otpRow}
@@ -207,40 +231,31 @@ export default function OtpScreen() {
 
             {showError ? (
               <Text style={styles.errorText}>
-                {errorMsg || 'Please enter the complete 4-digit OTP'}
+                {errorMsg || 'Please enter the complete 4-digit code'}
               </Text>
             ) : null}
 
             {/* Verify Button */}
             <TouchableOpacity
-              activeOpacity={0.8}
+              activeOpacity={0.85}
               onPress={handleVerify}
               disabled={!isValid || loading}
-              style={styles.buttonOuter}>
-              {isValid && !loading ? (
-                <LinearGradient
-                  colors={[COLORS.gradientStart, COLORS.gradientEnd]}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.buttonInner}>
-                  <Text style={styles.buttonText}>Verify & Continue</Text>
-                </LinearGradient>
+              style={[
+                styles.verifyBtn,
+                (!isValid || loading) && styles.verifyBtnDisabled,
+              ]}>
+              {loading ? (
+                <ActivityIndicator color={COLORS.white} size="small" />
               ) : (
-                <View style={[styles.buttonInner, styles.buttonDisabled]}>
-                  {loading ? (
-                    <ActivityIndicator color={COLORS.white} size="small" />
-                  ) : (
-                    <Text style={styles.buttonText}>Verify & Continue</Text>
-                  )}
-                </View>
+                <Text style={styles.verifyBtnText}>Verify & Continue</Text>
               )}
             </TouchableOpacity>
 
-            {/* Resend and Change Number Actions */}
+            {/* Actions: Resend / Change Number */}
             <View style={styles.actionRow}>
               {resendCooldown > 0 ? (
                 <Text style={styles.resendCooldownText}>
-                  Resend code in {resendCooldown}s
+                  Resend in {resendCooldown}s
                 </Text>
               ) : (
                 <TouchableOpacity
@@ -248,7 +263,7 @@ export default function OtpScreen() {
                   onPress={handleResendOtp}
                   disabled={resending}>
                   <Text style={styles.resendActionText}>
-                    {resending ? 'Sending...' : 'Resend OTP'}
+                    {resending ? 'Sending...' : 'Resend Code'}
                   </Text>
                 </TouchableOpacity>
               )}
@@ -256,7 +271,7 @@ export default function OtpScreen() {
               <TouchableOpacity
                 activeOpacity={0.7}
                 onPress={() => navigation.goBack()}>
-                <Text style={styles.changeNumberText}>Change number</Text>
+                <Text style={styles.changeNumberText}>Edit Phone</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -269,66 +284,78 @@ export default function OtpScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: '#F7F7F7',
   },
   flex: {
     flex: 1,
-    zIndex: 10,
-  },
-  headerBackground: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: SCREEN_HEIGHT * 0.38,
   },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 22,
-    paddingTop: 44,
+    paddingTop: 54,
     paddingBottom: 40,
+    justifyContent: 'center',
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 24,
   },
   backBtn: {
-    alignSelf: 'flex-start',
-    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
     paddingHorizontal: 4,
-    marginBottom: 20,
-    zIndex: 20,
   },
   backText: {
-    color: COLORS.white,
-    fontSize: 16,
+    color: '#171717',
+    fontSize: 13.5,
     fontWeight: '700',
   },
-  card: {
-    backgroundColor: COLORS.white,
-    borderRadius: 24,
-    paddingHorizontal: 22,
-    paddingTop: 30,
-    paddingBottom: 28,
-    shadowColor: '#1E293B',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 6,
+  shieldPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F0F0F0',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: '#E5E5E5',
+  },
+  shieldPillText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#262626',
+    letterSpacing: 0.5,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    paddingHorizontal: 22,
+    paddingTop: 28,
+    paddingBottom: 26,
+    borderWidth: 1,
+    borderColor: '#EAEAEA',
+    ...SHADOWS.md,
   },
   title: {
-    fontSize: 26,
+    fontSize: 20,
     fontWeight: '800',
-    color: COLORS.textDark,
-    marginBottom: 8,
-    letterSpacing: -0.5,
+    color: '#171717',
+    letterSpacing: -0.3,
+    marginBottom: 6,
   },
   subtitle: {
-    fontSize: 14,
-    lineHeight: 22,
-    color: COLORS.textMuted,
-    marginBottom: 28,
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#737373',
+    marginBottom: 26,
   },
   phoneHighlight: {
-    color: COLORS.primary,
+    color: '#171717',
     fontWeight: '700',
   },
   otpRow: {
@@ -341,83 +368,76 @@ const styles = StyleSheet.create({
   otpBox: {
     flex: 1,
     aspectRatio: 1,
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: COLORS.inputBorder,
-    backgroundColor: COLORS.inputBg,
+    borderColor: '#E5E5E5',
+    backgroundColor: '#FAFAFA',
     alignItems: 'center',
     justifyContent: 'center',
   },
   otpBoxActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: '#EFF6FF',
+    borderColor: '#171717',
+    backgroundColor: '#FFFFFF',
     borderWidth: 2,
   },
   otpBoxError: {
-    borderColor: COLORS.error,
+    borderColor: '#DC2626',
     backgroundColor: '#FEF2F2',
   },
   otpDigit: {
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '800',
-    color: COLORS.textDark,
+    color: '#171717',
   },
   otpInputOverlay: {
     ...StyleSheet.absoluteFill,
     opacity: 0,
   },
   errorText: {
-    color: COLORS.error,
-    fontSize: 13,
+    color: '#DC2626',
+    fontSize: 12,
     marginTop: 6,
     marginBottom: 10,
     fontWeight: '500',
-    lineHeight: 18,
   },
-  buttonOuter: {
+  verifyBtn: {
     marginTop: 20,
-    borderRadius: 16,
-    overflow: 'hidden',
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  buttonInner: {
-    height: 54,
+    borderRadius: 12,
+    height: 50,
+    backgroundColor: '#171717',
     alignItems: 'center',
     justifyContent: 'center',
+    ...SHADOWS.sm,
   },
-  buttonDisabled: {
-    backgroundColor: COLORS.disabledBtn,
+  verifyBtnDisabled: {
+    backgroundColor: '#D4D4D4',
   },
-  buttonText: {
-    color: COLORS.white,
-    fontSize: 16,
+  verifyBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14.5,
     fontWeight: '700',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   actionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 24,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
   },
   resendCooldownText: {
-    fontSize: 14,
-    color: COLORS.textMuted,
+    fontSize: 12.5,
+    color: '#737373',
     fontWeight: '500',
   },
   resendActionText: {
-    fontSize: 14,
-    color: COLORS.primary,
+    fontSize: 12.5,
+    color: '#171717',
     fontWeight: '700',
   },
   changeNumberText: {
-    fontSize: 14,
-    color: COLORS.secondary,
+    fontSize: 12.5,
+    color: '#737373',
     fontWeight: '600',
   },
 });

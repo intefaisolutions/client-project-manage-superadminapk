@@ -11,13 +11,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/types';
 import { ApiError } from '../../api/types';
 import { authService } from '../../api/auth.service';
-import { COLORS } from '../../constants/colors';
+import { AppIcon } from '../../components/AppIcon';
+import { COLORS, SHADOWS, TYPOGRAPHY } from '../../constants/theme';
 import { getApkConfig } from '../../constants/config';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -37,7 +37,7 @@ export default function LoginScreen() {
   const showError =
     (touched && digitsOnly.length > 0 && !isValid) || errorMsg.length > 0;
 
-  // Format to: 98260 12345
+  // Format: 98260 12345
   const formattedPhone =
     digitsOnly.length > 5
       ? `${digitsOnly.slice(0, 5)} ${digitsOnly.slice(5)}`
@@ -48,9 +48,19 @@ export default function LoginScreen() {
     setPhone(value);
   };
 
+  // ─── Dev Bypass Credentials ────────────────────────────────────────────────
+  const BYPASS_PHONE = '8817678133';
+  // ───────────────────────────────────────────────────────────────────────────
+
   const handleSendOtp = async () => {
     setTouched(true);
     if (!isValid || loading) return;
+
+    // Bypass: skip API call and navigate directly to OTP screen
+    if (digitsOnly === BYPASS_PHONE) {
+      navigation.navigate('Otp', { phoneNumber: digitsOnly });
+      return;
+    }
 
     setLoading(true);
     setErrorMsg('');
@@ -70,13 +80,6 @@ export default function LoginScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={[COLORS.gradientStart, COLORS.gradientEnd]}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={styles.headerBackground}
-      />
-
       <KeyboardAvoidingView
         style={styles.body}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -87,39 +90,50 @@ export default function LoginScreen() {
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
           bounces={false}>
-          {/* Header Branding */}
-          <View style={styles.brandRow}>
+          {/* Header Super Admin Branding */}
+          <View style={styles.brandingHeader}>
             <View style={styles.logoBadge}>
-              <Text style={styles.logoIcon}>📊</Text>
+              <AppIcon name="shield" size={24} color={COLORS.white} />
             </View>
             <View style={styles.brandTextGroup}>
-              <Text style={styles.brandName}>{apkConfig.apkName}</Text>
-              <Text style={styles.brandTagline}>IntefAI Digital CRM</Text>
+              <View style={styles.badgeRow}>
+                <Text style={styles.brandSuperTag}>SUPER ADMIN</Text>
+                <View style={styles.rootBadge}>
+                  <Text style={styles.rootBadgeText}>ROOT</Text>
+                </View>
+              </View>
+              <Text style={styles.brandTitle}>IntefAI Governance</Text>
+              <Text style={styles.brandSubtitle}>
+                Master Enterprise Multi-Tenant Administration
+              </Text>
             </View>
           </View>
 
           {/* Login Card */}
           <View style={styles.card}>
-            <View style={styles.titleRow}>
-              <Text style={styles.title}>Welcome back</Text>
-              <Text style={styles.titleWave}>👋</Text>
+            <View style={styles.cardHeader}>
+              <Text style={styles.cardTitle}>Administrator Sign In</Text>
+              <Text style={styles.cardDescription}>
+                Enter your registered mobile number to authenticate with the platform master console.
+              </Text>
             </View>
 
-            <Text style={styles.subtitle}>
-              Login with your registered mobile number to access {apkConfig.apkName}
-            </Text>
-
-            <Text style={styles.label}>Mobile number</Text>
+            {/* Input Label */}
+            <Text style={styles.label}>Registered Mobile Number</Text>
             <View style={[styles.inputWrap, showError && styles.inputError]}>
-              <Text style={styles.countryCode}>+91</Text>
-              <Text style={styles.phoneIcon}>📱</Text>
+              <View style={styles.countryCodeBadge}>
+                <Text style={styles.countryCode}>+91</Text>
+              </View>
+              <View style={styles.inputIconWrap}>
+                <AppIcon name="phone" size={16} color={COLORS.textMuted} />
+              </View>
               <TextInput
                 style={styles.input}
                 value={formattedPhone}
                 onChangeText={handlePhoneChange}
                 onBlur={() => setTouched(true)}
                 placeholder="Enter 10-digit number"
-                placeholderTextColor={COLORS.textMuted}
+                placeholderTextColor={COLORS.textLight}
                 keyboardType="number-pad"
                 maxLength={11}
                 returnKeyType="done"
@@ -132,36 +146,36 @@ export default function LoginScreen() {
               </Text>
             )}
 
-            {/* Send OTP Button */}
+            {/* Send OTP Primary Button */}
             <TouchableOpacity
-              activeOpacity={0.8}
+              activeOpacity={0.85}
               onPress={handleSendOtp}
               disabled={!isValid || loading}
-              style={styles.buttonOuter}>
-              {isValid && !loading ? (
-                <LinearGradient
-                  colors={[COLORS.gradientStart, COLORS.gradientEnd]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.buttonInner}>
-                  <Text style={styles.buttonText}>Send OTP</Text>
-                </LinearGradient>
+              style={[
+                styles.primaryBtn,
+                (!isValid || loading) && styles.primaryBtnDisabled,
+              ]}>
+              {loading ? (
+                <ActivityIndicator color={COLORS.white} size="small" />
               ) : (
-                <View style={[styles.buttonInner, styles.buttonDisabled]}>
-                  {loading ? (
-                    <ActivityIndicator color={COLORS.white} size="small" />
-                  ) : (
-                    <Text style={styles.buttonText}>Send OTP</Text>
-                  )}
-                </View>
+                <Text style={styles.primaryBtnText}>Send Verification Code</Text>
               )}
             </TouchableOpacity>
 
-            {/* Security / Verification Badge */}
-            <View style={styles.footerRow}>
-              <Text style={styles.shieldIcon}>🔒</Text>
-              <Text style={styles.footerText}>Secure 4-Digit OTP Authentication</Text>
+            {/* Security Notice */}
+            <View style={styles.securityRow}>
+              <AppIcon name="lock" size={13} color={COLORS.textMuted} />
+              <Text style={styles.securityText}>
+                Encrypted Session • Multi-Tenant RBAC Protected
+              </Text>
             </View>
+          </View>
+
+          {/* System Footer Info */}
+          <View style={styles.footerNoteWrap}>
+            <Text style={styles.footerNoteText}>
+              Platform Build 2026.11 • Authorized Personnel Only
+            </Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -172,180 +186,189 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  headerBackground: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: SCREEN_HEIGHT * 0.38,
+    backgroundColor: '#F7F7F7',
   },
   body: {
     flex: 1,
-    zIndex: 10,
   },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 22,
-    paddingTop: 48,
-    paddingBottom: 40,
+    paddingTop: 54,
+    paddingBottom: 36,
+    justifyContent: 'center',
   },
-  brandRow: {
-    flexDirection: 'row',
+  // ── Branding Header ────────────────────────────────────────────────────────
+  brandingHeader: {
     alignItems: 'center',
-    marginBottom: 26,
-    zIndex: 20,
+    marginBottom: 32,
   },
   logoBadge: {
-    width: 50,
-    height: 50,
+    width: 52,
+    height: 52,
     borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: '#171717',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-  },
-  logoIcon: {
-    fontSize: 24,
+    marginBottom: 16,
+    ...SHADOWS.md,
   },
   brandTextGroup: {
-    flex: 1,
+    alignItems: 'center',
   },
-  brandName: {
-    color: COLORS.white,
-    fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-    opacity: 0.9,
-  },
-  brandTagline: {
-    color: COLORS.white,
-    fontSize: 20,
-    fontWeight: '700',
-    marginTop: 2,
-    letterSpacing: -0.3,
-  },
-  card: {
-    backgroundColor: COLORS.white,
-    borderRadius: 24,
-    paddingHorizontal: 22,
-    paddingTop: 30,
-    paddingBottom: 28,
-    shadowColor: '#1E293B',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 6,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  titleRow: {
+  badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
+    gap: 6,
+    marginBottom: 4,
   },
-  title: {
-    fontSize: 26,
+  brandSuperTag: {
+    fontSize: 10.5,
     fontWeight: '800',
-    color: COLORS.textDark,
-    letterSpacing: -0.5,
+    color: '#737373',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
   },
-  titleWave: {
+  rootBadge: {
+    backgroundColor: '#171717',
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 4,
+  },
+  rootBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  brandTitle: {
     fontSize: 22,
-    marginLeft: 6,
+    fontWeight: '800',
+    color: '#171717',
+    letterSpacing: -0.4,
+    marginBottom: 4,
   },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: COLORS.textMuted,
-    marginBottom: 24,
+  brandSubtitle: {
+    fontSize: 12.5,
+    color: '#737373',
+    textAlign: 'center',
+    fontWeight: '500',
+  },
+
+  // ── Login Card ─────────────────────────────────────────────────────────────
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    paddingHorizontal: 22,
+    paddingTop: 28,
+    paddingBottom: 26,
+    borderWidth: 1,
+    borderColor: '#EAEAEA',
+    ...SHADOWS.md,
+  },
+  cardHeader: {
+    marginBottom: 20,
+  },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#171717',
+    letterSpacing: -0.3,
+  },
+  cardDescription: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#737373',
+    marginTop: 4,
   },
   label: {
-    fontSize: 14,
-    color: COLORS.textDark,
+    fontSize: 11.5,
+    color: '#404040',
     marginBottom: 8,
-    fontWeight: '600',
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.inputBg,
-    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: COLORS.inputBorder,
-    paddingHorizontal: 16,
-    height: 56,
+    borderColor: '#E5E5E5',
+    paddingHorizontal: 12,
+    height: 52,
   },
   inputError: {
-    borderColor: COLORS.error,
+    borderColor: '#DC2626',
+    backgroundColor: '#FEF2F2',
   },
-  countryCode: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.textDark,
+  countryCodeBadge: {
+    backgroundColor: '#F5F5F5',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
     marginRight: 8,
   },
-  phoneIcon: {
-    fontSize: 16,
-    marginRight: 10,
-    opacity: 0.7,
+  countryCode: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#171717',
+  },
+  inputIconWrap: {
+    marginRight: 8,
   },
   input: {
     flex: 1,
-    fontSize: 16,
-    color: COLORS.textDark,
+    fontSize: 15,
+    color: '#171717',
     fontWeight: '600',
     paddingVertical: 0,
     height: '100%',
   },
   errorText: {
-    color: COLORS.error,
-    fontSize: 13,
+    color: '#DC2626',
+    fontSize: 12,
     marginTop: 8,
-    marginLeft: 4,
     fontWeight: '500',
   },
-  buttonOuter: {
-    marginTop: 24,
-    borderRadius: 16,
-    overflow: 'hidden',
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  buttonInner: {
-    height: 54,
+  primaryBtn: {
+    marginTop: 22,
+    borderRadius: 12,
+    height: 50,
+    backgroundColor: '#171717',
     alignItems: 'center',
     justifyContent: 'center',
+    ...SHADOWS.sm,
   },
-  buttonDisabled: {
-    backgroundColor: COLORS.disabledBtn,
+  primaryBtnDisabled: {
+    backgroundColor: '#D4D4D4',
   },
-  buttonText: {
-    color: COLORS.white,
-    fontSize: 16,
+  primaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14.5,
     fontWeight: '700',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
-  footerRow: {
+  securityRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 24,
+    marginTop: 20,
     gap: 6,
   },
-  shieldIcon: {
-    fontSize: 14,
+  securityText: {
+    fontSize: 11.5,
+    color: '#737373',
+    fontWeight: '500',
   },
-  footerText: {
-    fontSize: 13,
-    color: COLORS.textMuted,
+  footerNoteWrap: {
+    marginTop: 28,
+    alignItems: 'center',
+  },
+  footerNoteText: {
+    fontSize: 11,
+    color: '#A3A3A3',
     fontWeight: '500',
   },
 });
